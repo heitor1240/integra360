@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gv360-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gv360
+      POSTGRES_PASSWORD: gv360_dev_password
+      POSTGRES_DB: gv360
+    ports:
+      - '5432:5432'
+    volumes:
+      - gv360_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U gv360 -d gv360']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: gv360-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - gv360_redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  gv360_pgdata:
+  gv360_redisdata:

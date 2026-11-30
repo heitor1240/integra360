@@ -1,0 +1,428 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// 14 Enumerações do DCP (Seção 13, pág. 68)
+// ==========================================
+
+enum Perfil {
+  GESTAO
+  GERENTE_CONTAS
+  EQUIPE_OPERACIONAL
+  CLIENTE
+}
+
+enum Segmento {
+  LOJA
+  CLINICA
+  PRESTADOR_SERVICO
+  OUTRO
+}
+
+enum StatusCliente {
+  ATIVO
+  INATIVO
+}
+
+enum TipoServico {
+  GOOGLE_MEU_NEGOCIO
+  SEO_LOCAL
+  SITE_LANDING_PAGE
+  REDES_SOCIAIS
+  TRAFEGO_PAGO
+  TOUR_VIRTUAL_360
+  QR_CODE_AVALIACOES
+  SOLICITACAO_ORCAMENTO
+}
+
+enum StatusProjeto {
+  PLANEJADO
+  EM_ANDAMENTO
+  PAUSADO
+  CONCLUIDO
+  CANCELADO
+}
+
+enum StatusContrato {
+  VIGENTE
+  A_VENCER
+  ENCERRADO
+  CANCELADO
+}
+
+enum Plataforma {
+  GOOGLE_ADS
+  META_ADS
+  OUTRA
+}
+
+enum Objetivo {
+  TRAFEGO
+  LEADS
+  CONVERSOES
+  RECONHECIMENTO_MARCA
+}
+
+enum StatusCampanha {
+  ATIVA
+  PAUSADA
+  ENCERRADA
+}
+
+enum Prioridade {
+  BAIXA
+  MEDIA
+  ALTA
+  URGENTE
+}
+
+enum StatusDemanda {
+  AGUARDANDO_TRIAGEM
+  AGUARDANDO_CLIENTE
+  RECUSADA
+  EM_EXECUCAO
+  CONCLUIDA
+}
+
+enum StatusTarefa {
+  A_FAZER
+  EM_ANDAMENTO
+  EM_APROVACAO
+  AJUSTE_SOLICITADO
+  CONCLUIDO
+}
+
+enum TipoNotificacao {
+  PRAZO
+  APROVACAO_PENDENTE
+  NOVA_MENSAGEM
+  CONTRATO_A_VENCER
+  HORAS_CONTRATO
+  DEMANDA
+  ENTREGA
+  METRICAS
+}
+
+enum StatusNotificacao {
+  PENDENTE
+  ENVIADA
+}
+
+// ==========================================
+// 16 Entidades do Modelo Conceitual (Seção 13)
+// ==========================================
+
+model Usuario {
+  id              Int      @id @default(autoincrement())
+  nome            String   @db.VarChar(120)
+  email           String   @unique @db.VarChar(120)
+  senhaHash       String
+  perfil          Perfil
+  ativo           Boolean  @default(true)
+  senhaProvisoria Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relações
+  clientesGerenciados Cliente[]           @relation("GerenteResponsavel")
+  clientePortal       Cliente?            @relation("UsuarioPortal")
+  projetosResponsavel Projeto[]           @relation("ProjetoResponsavel")
+  historicosContrato  HistoricoContrato[]
+  historicosDemanda   HistoricoDemanda[]
+  tarefasAtribuidas   Tarefa[]            @relation("TarefaResponsavel")
+  registrosHoras      RegistroHoras[]
+  aprovacoesEntrega   AprovacaoEntrega[]
+  notificacoes        Notificacao[]
+
+  @@map("usuarios")
+}
+
+model Cliente {
+  id                   Int           @id @default(autoincrement())
+  razaoSocial          String        @db.VarChar(150)
+  nomeFantasia         String?       @db.VarChar(150)
+  cnpj                 String        @unique @db.VarChar(14)
+  segmento             Segmento
+  emailContato         String        @db.VarChar(120)
+  nomeContato          String        @db.VarChar(100)
+  telefone             String        @db.VarChar(15)
+  endereco             String?       @db.VarChar(200)
+  planoContratado      String        @db.VarChar(60)
+  status               StatusCliente @default(ATIVO)
+  dataCadastro         DateTime      @default(now())
+
+  gerenteResponsavelId Int
+  gerenteResponsavel   Usuario       @relation("GerenteResponsavel", fields: [gerenteResponsavelId], references: [id])
+
+  usuarioPortalId      Int?          @unique
+  usuarioPortal        Usuario?      @relation("UsuarioPortal", fields: [usuarioPortalId], references: [id])
+
+  contratos            Contrato[]
+  projetos             Projeto[]
+  demandas             Demanda[]
+
+  @@map("clientes")
+}
+
+model Contrato {
+  id                   Int            @id @default(autoincrement())
+  numero               String         @unique @db.VarChar(20)
+  servicosContratados  TipoServico[]
+  valorMensal          Decimal        @db.Decimal(12, 2)
+  horasMensais         Int            @default(0)
+  dataInicio           DateTime       @db.Date
+  dataTermino          DateTime       @db.Date
+  renovacaoAutomatica  Boolean        @default(false)
+  diasAvisoRenovacao   Int            @default(30)
+  arquivoPdf           String?        @db.VarChar(500)
+  status               StatusContrato @default(VIGENTE)
+  motivoCancelamento   String?        @db.Text
+
+  clienteId            Int
+  cliente              Cliente        @relation(fields: [clienteId], references: [id])
+
+  historico            HistoricoContrato[]
+
+  @@map("contratos")
+}
+
+model HistoricoContrato {
+  id            Int      @id @default(autoincrement())
+  campo         String   @db.VarChar(80)
+  valorAnterior String   @db.Text
+  valorNovo     String   @db.Text
+  dataHora      DateTime @default(now())
+
+  contratoId    Int
+  contrato      Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+
+  usuarioId     Int
+  usuario       Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@map("historicos_contrato")
+}
+
+model Projeto {
+  id                  Int           @id @default(autoincrement())
+  nome                String        @db.VarChar(100)
+  tipoServico         TipoServico
+  descricao           String?       @db.Text
+  dataInicio          DateTime      @db.Date
+  dataPrevistaTermino DateTime      @db.Date
+  orcamento           Decimal?      @db.Decimal(12, 2)
+  status              StatusProjeto @default(PLANEJADO)
+
+  clienteId           Int
+  cliente             Cliente       @relation(fields: [clienteId], references: [id])
+
+  responsavelId       Int
+  responsavel         Usuario       @relation("ProjetoResponsavel", fields: [responsavelId], references: [id])
+
+  campanhas           Campanha[]
+  demandas            Demanda[]
+
+  @@unique([clienteId, nome])
+  @@map("projetos")
+}
+
+model Campanha {
+  id                  Int            @id @default(autoincrement())
+  nome                String         @db.VarChar(100)
+  plataforma          Plataforma
+  idExterno           String?        @db.VarChar(50)
+  objetivo            Objetivo
+  orcamentoPrevisto   Decimal        @db.Decimal(12, 2)
+  dataInicio          DateTime       @db.Date
+  dataTermino         DateTime?      @db.Date
+  status              StatusCampanha @default(ATIVA)
+  pendencia           Boolean        @default(false)
+  ultimaSincronizacao DateTime?
+
+  projetoId           Int
+  projeto             Projeto        @relation(fields: [projetoId], references: [id])
+
+  metricas            MetricaCampanha[]
+
+  @@unique([plataforma, idExterno])
+  @@map("campanhas")
+}
+
+model MetricaCampanha {
+  id           Int      @id @default(autoincrement())
+  data         DateTime @db.Date
+  impressoes   Int      @default(0)
+  cliques      Int      @default(0)
+  conversoes   Int      @default(0)
+  investimento Decimal  @db.Decimal(12, 2)
+  receita      Decimal  @default(0) @db.Decimal(12, 2)
+  ctr          Decimal  @default(0) @db.Decimal(8, 4)
+  cpc          Decimal  @default(0) @db.Decimal(10, 4)
+  roas         Decimal  @default(0) @db.Decimal(10, 4)
+  desatualizada Boolean @default(false)
+
+  campanhaId   Int
+  campanha     Campanha @relation(fields: [campanhaId], references: [id], onDelete: Cascade)
+
+  @@unique([campanhaId, data])
+  @@map("metricas_campanha")
+}
+
+model Demanda {
+  id                    Int           @id @default(autoincrement())
+  protocolo             String        @unique @db.VarChar(20)
+  tipoServico           TipoServico
+  titulo                String        @db.VarChar(150)
+  descricao             String        @db.Text
+  prioridade            Prioridade
+  dataDesejada          DateTime      @db.Date
+  prazoFinal            DateTime?     @db.Date
+  status                StatusDemanda @default(AGUARDANDO_TRIAGEM)
+  dataSolicitacao       DateTime      @default(now())
+  motivoRecusa          String?       @db.Text
+  justificativaPrazo    String?       @db.Text
+  informacoesFaltantes  String?       @db.Text
+
+  clienteId             Int
+  cliente               Cliente       @relation(fields: [clienteId], references: [id])
+
+  projetoId             Int?
+  projeto               Projeto?      @relation(fields: [projetoId], references: [id])
+
+  historico             HistoricoDemanda[]
+  anexos                Anexo[]
+  tarefas               Tarefa[]
+
+  @@map("demandas")
+}
+
+model HistoricoDemanda {
+  id        Int      @id @default(autoincrement())
+  evento    String   @db.Text
+  dataHora  DateTime @default(now())
+
+  demandaId Int
+  demanda   Demanda  @relation(fields: [demandaId], references: [id], onDelete: Cascade)
+
+  usuarioId Int
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@map("historicos_demanda")
+}
+
+model Anexo {
+  id              Int            @id @default(autoincrement())
+  nomeArquivo     String         @db.VarChar(255)
+  formato         String         @db.VarChar(20)
+  tamanhoBytes    Int
+  caminho         String         @db.VarChar(500)
+
+  demandaId       Int?
+  demanda         Demanda?       @relation(fields: [demandaId], references: [id], onDelete: Cascade)
+
+  versaoEntregaId Int?
+  versaoEntrega   VersaoEntrega? @relation(fields: [versaoEntregaId], references: [id], onDelete: Cascade)
+
+  @@map("anexos")
+}
+
+model Tarefa {
+  id              Int          @id @default(autoincrement())
+  titulo          String       @db.VarChar(150)
+  descricao       String       @db.Text
+  prazo           DateTime     @db.Date
+  estimativaHoras Decimal      @db.Decimal(6, 2)
+  status          StatusTarefa @default(A_FAZER)
+  dataInicio      DateTime?
+
+  demandaId       Int
+  demanda         Demanda      @relation(fields: [demandaId], references: [id], onDelete: Cascade)
+
+  responsavelId   Int
+  responsavel     Usuario      @relation("TarefaResponsavel", fields: [responsavelId], references: [id])
+
+  versoes         VersaoEntrega[]
+  registrosHoras  RegistroHoras[]
+  ajustes         AjusteEntrega[]
+
+  @@map("tarefas")
+}
+
+model RegistroHoras {
+  id        Int      @id @default(autoincrement())
+  horas     Decimal  @db.Decimal(5, 2)
+  descricao String   @db.Text
+  data      DateTime @default(now()) @db.Date
+
+  tarefaId  Int
+  tarefa    Tarefa   @relation(fields: [tarefaId], references: [id], onDelete: Cascade)
+
+  usuarioId Int
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+
+  @@map("registros_horas")
+}
+
+model VersaoEntrega {
+  id        Int      @id @default(autoincrement())
+  numero    Int
+  descricao String   @db.Text
+  dataEnvio DateTime @default(now())
+
+  tarefaId  Int
+  tarefa    Tarefa   @relation(fields: [tarefaId], references: [id], onDelete: Cascade)
+
+  arquivos  Anexo[]
+  aprovacao AprovacaoEntrega?
+  ajustes   AjusteEntrega[]
+
+  @@unique([tarefaId, numero])
+  @@map("versoes_entrega")
+}
+
+model AjusteEntrega {
+  id                Int           @id @default(autoincrement())
+  comentario        String        @db.Text
+  rodada            Int
+  referenciaCaminho String?       @db.VarChar(500)
+  dataHora          DateTime      @default(now())
+
+  tarefaId          Int
+  tarefa            Tarefa        @relation(fields: [tarefaId], references: [id], onDelete: Cascade)
+
+  versaoId          Int
+  versao            VersaoEntrega @relation(fields: [versaoId], references: [id], onDelete: Cascade)
+
+  @@map("ajustes_entrega")
+}
+
+model AprovacaoEntrega {
+  id        Int           @id @default(autoincrement())
+  dataHora  DateTime      @default(now())
+
+  versaoId  Int           @unique
+  versao    VersaoEntrega @relation(fields: [versaoId], references: [id], onDelete: Cascade)
+
+  usuarioId Int
+  usuario   Usuario       @relation(fields: [usuarioId], references: [id])
+
+  @@map("aprovacoes_entrega")
+}
+
+model Notificacao {
+  id             Int               @id @default(autoincrement())
+  tipo           TipoNotificacao
+  mensagem       String            @db.Text
+  dataHora       DateTime          @default(now())
+  status         StatusNotificacao @default(PENDENTE)
+
+  destinatarioId Int
+  destinatario   Usuario           @relation(fields: [destinatarioId], references: [id])
+
+  @@map("notificacoes")
+}
