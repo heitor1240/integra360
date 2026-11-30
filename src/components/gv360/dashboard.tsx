@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Users, FolderKanban, FileClock, BadgeCheck, ArrowUpRight, ArrowUp, SlidersHorizontal, CalendarDays, Download, ChevronLeft, ChevronRight, Filter, TrendingUp, RefreshCw } from 'lucide-react';
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { Button } from '@/components/ui/button';
 import { TODAY, money, number, metricDays, exportCsv, type Campaign } from '@/lib/gv360/data';
+import { gv360Api } from '@/lib/gv360/api';
 import { validatePeriod, validatePlatforms, roasTone } from '@/lib/gv360/rules';
 import { useStore } from './store';
 import { Shell } from './shell';
@@ -16,17 +17,65 @@ export function Dashboard() {
  const [client, setClient] = useState('Todos os clientes'); const [period, setPeriod] = useState('Últimos 30 dias'); const [from, setFrom] = useState('2026-11-01'); const [to, setTo] = useState(TODAY);
  const [platforms, setPlatforms] = useState(['Google Ads', 'Meta Ads']); const [applied, setApplied] = useState({ client: 'Todos os clientes', from: '2026-11-01', to: TODAY, platforms: ['Google Ads', 'Meta Ads'] });
  const [error, setError] = useState(''); const [search, setSearch] = useState(''); const [selected, setSelected] = useState<Campaign | null>(null); const [page, setPage] = useState(1);
+ const [apiDash, setApiDash] = useState<{
+   cards: { clientesAtivos: number; projetosEmAndamento: number; contratosAVencer: number; aprovacoesPendentes: number };
+   serieDiaria: { data: string; investimento: number; conversoes: number; cliques: number }[];
+   campanhas: { campanhaId: number; cliente: string; campanha: string; plataforma: string; impressoes: number; cliques: number; ctr: number; conversoes: number; investimento: number; roas: number }[];
+ } | null>(null);
  const clientId = store.clients.find(c => c.name === applied.client)?.id;
- const matched = useMemo(() => store.campaigns.filter(c => (!clientId || c.clientId === clientId) && applied.platforms.includes(c.platform) && c.imported && c.start <= applied.to && c.end >= applied.from).sort((a, b) => b.roas - a.roas), [store.campaigns, clientId, applied]);
- const days = metricDays(matched, applied.from, applied.to);
- const rows = matched.map(c => { const daily = metricDays([c], applied.from, applied.to); return { ...c, impressions: Math.round(c.impressions * daily.filter(d => d.investment > 0).length / 30), clicks: daily.reduce((s,d) => s + d.clicks,0), conversions: daily.reduce((s,d) => s + d.conversions,0) }; }).filter(c => c.name.toLowerCase().includes(search.toLowerCase()) || store.clients.find(x => x.id === c.clientId)?.name.toLowerCase().includes(search.toLowerCase()));
+ useEffect(() => {
+   if (!store.apiOnline) { setApiDash(null); return; }
+   const params = new URLSearchParams();
+   if (clientId) params.set('clienteId', String(clientId));
+   params.set('inicio', applied.from);
+   params.set('fim', applied.to);
+   params.set('plataformas', applied.platforms.map(p => (p === 'Google Ads' ? 'GOOGLE_ADS' : 'META_ADS')).join(','));
+   gv360Api.dashboard.consultar(`?${params.toString()}`).then(setApiDash).catch(() => setApiDash(null));
+ }, [store.apiOnline, clientId, applied]);
+ const matched = useMemo(() => {
+   if (apiDash) {
+     return apiDash.campanhas.map(c => ({
+       id: c.campanhaId,
+       clientId: store.clients.find(x => x.name === c.cliente)?.id ?? 0,
+       projectId: 0,
+       name: c.campanha,
+       platform: c.plataforma === 'GOOGLE_ADS' ? 'Google Ads' : c.plataforma === 'META_ADS' ? 'Meta Ads' : 'Outra',
+       externalId: '',
+       objective: '',
+       budget: store.campaigns.find(x => x.id === c.campanhaId)?.budget ?? 0,
+       status: 'Ativa',
+       start: applied.from,
+       end: applied.to,
+       imported: true,
+       impressions: c.impressoes,
+       clicks: c.cliques,
+       conversions: c.conversoes,
+       roas: c.roas,
+       spend: c.investimento,
+     })).sort((a, b) => b.roas - a.roas);
+   }
+   return store.campaigns.filter(c => (!clientId || c.clientId === clientId) && applied.platforms.includes(c.platform) && c.imported && c.start <= applied.to && c.end >= applied.from).sort((a, b) => b.roas - a.roas);
+ }, [apiDash, store.campaigns, store.clients, clientId, applied]);
+ const days = useMemo(() => {
+   if (apiDash) {
+     return apiDash.serieDiaria.map(d => ({
+       date: d.data,
+       day: d.data.slice(5).split('-').reverse().join('/'),
+       investment: d.investimento,
+       conversions: d.conversoes,
+       clicks: d.cliques,
+     }));
+   }
+   return metricDays(matched, applied.from, applied.to);
+ }, [apiDash, matched, applied]);
+ const rows = (apiDash ? matched : matched.map(c => { const daily = metricDays([c], applied.from, applied.to); return { ...c, impressions: Math.round(c.impressions * daily.filter(d => d.investment > 0).length / 30), clicks: daily.reduce((s,d) => s + d.clicks,0), conversions: daily.reduce((s,d) => s + d.conversions,0) }; })).filter(c => c.name.toLowerCase().includes(search.toLowerCase()) || store.clients.find(x => x.id === c.clientId)?.name.toLowerCase().includes(search.toLowerCase()));
  const totalSpend = days.reduce((s,d) => s + d.investment,0); const totalConversions = days.reduce((s,d) => s + d.conversions,0);
  const clientMatches = (id: number) => !clientId || id === clientId;
  const kpis = [
- { label: 'Clientes ativos', value: store.clients.filter(c => c.status === 'Ativo' && clientMatches(c.id)).length, icon: Users, tone: 'mint', trend: '+2', text: 'neste mês', to: '/clientes' as const },
- { label: 'Projetos em andamento', value: store.projects.filter(p => p.status === 'Em andamento' && clientMatches(p.clientId)).length, icon: FolderKanban, tone: 'sky', trend: '+1', text: 'neste mês', to: '/projetos' as const },
- { label: 'Contratos a vencer (30 dias)', value: store.contracts.filter(c => c.status === 'A vencer' && dueWithin30Days(c.end) && clientMatches(c.clientId)).length, icon: FileClock, tone: 'peach', trend: '', text: 'nos próximos 30 dias', to: '/contratos' as const },
- { label: 'Aprovações pendentes', value: store.tasks.filter(t => t.status === 'Em aprovação' && clientMatches(store.projects.find(p => p.id === t.projectId)?.clientId ?? 0)).length, icon: BadgeCheck, tone: 'lavender', trend: '', text: 'aguardando retorno do cliente', to: '/aprovacoes' as const },
+ { label: 'Clientes ativos', value: apiDash ? apiDash.cards.clientesAtivos : store.clients.filter(c => c.status === 'Ativo' && clientMatches(c.id)).length, icon: Users, tone: 'mint', trend: '+2', text: 'neste mês', to: '/clientes' as const },
+ { label: 'Projetos em andamento', value: apiDash ? apiDash.cards.projetosEmAndamento : store.projects.filter(p => p.status === 'Em andamento' && clientMatches(p.clientId)).length, icon: FolderKanban, tone: 'sky', trend: '+1', text: 'neste mês', to: '/projetos' as const },
+ { label: 'Contratos a vencer (30 dias)', value: apiDash ? apiDash.cards.contratosAVencer : store.contracts.filter(c => c.status === 'A vencer' && dueWithin30Days(c.end) && clientMatches(c.clientId)).length, icon: FileClock, tone: 'peach', trend: '', text: 'nos próximos 30 dias', to: '/contratos' as const },
+ { label: 'Aprovações pendentes', value: apiDash ? apiDash.cards.aprovacoesPendentes : store.tasks.filter(t => t.status === 'Em aprovação' && clientMatches(store.projects.find(p => p.id === t.projectId)?.clientId ?? 0)).length, icon: BadgeCheck, tone: 'lavender', trend: '', text: 'aguardando retorno do cliente', to: '/aprovacoes' as const },
  ];
  function apply() { const end = period === 'Personalizado' ? to : TODAY; const length = period === 'Últimos 7 dias' ? 7 : period === 'Últimos 90 dias' ? 90 : 30; const startDate = new Date(TODAY + 'T12:00:00'); startDate.setDate(startDate.getDate() - length + 1); const start = period === 'Personalizado' ? from : startDate.toISOString().slice(0,10); const validation = validatePeriod(start,end) || validatePlatforms(platforms); setError(validation); if (validation) return; setApplied({ client, from: start, to: end, platforms: [...platforms] }); setPage(1); }
  function download(campaigns: Campaign[], name: string) { exportCsv(name, campaigns.flatMap(c => metricDays([c], applied.from, applied.to).map(d => ({ campanha: c.name, plataforma: c.platform, data: d.date, investimento: d.investment, cliques: d.clicks, conversoes: d.conversions })))); }

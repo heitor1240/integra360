@@ -1,11 +1,19 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Plataforma, StatusCampanha } from '@prisma/client';
+import { GoogleAdsClient, MetricaDiariaExterna } from '../../integrations/google-ads.client';
+import { MetaAdsClient } from '../../integrations/meta-ads.client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ImportarMetricasDto } from './dto/metricas.dto';
 
 @Injectable()
 export class MetricasService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(MetricasService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly googleAdsClient: GoogleAdsClient,
+    private readonly metaAdsClient: MetaAdsClient,
+  ) {}
 
   private validarPeriodo(inicioStr: string, fimStr: string) {
     const inicio = new Date(inicioStr);
@@ -24,43 +32,6 @@ export class MetricasService {
       throw new BadRequestException('O período máximo para importação é de 90 dias.');
     }
     return { inicio, fim };
-  }
-
-  private gerarSerieDiariaSimulada(
-    campanhaId: number,
-    plataforma: Plataforma,
-    inicio: Date,
-    fim: Date,
-  ) {
-    const fator = plataforma === Plataforma.GOOGLE_ADS ? 1.15 : 0.95;
-    const registros: {
-      data: Date;
-      impressoes: number;
-      cliques: number;
-      conversoes: number;
-      investimento: number;
-      receita: number;
-    }[] = [];
-
-    const cur = new Date(inicio);
-    for (let i = 0; cur <= fim && i <= 90; i++, cur.setDate(cur.getDate() + 1)) {
-      const wave = 0.8 + Math.abs(Math.sin((campanhaId + i) * 0.7)) * 0.45;
-      const impressoes = Math.round(2500 * fator * wave);
-      const cliques = Math.round(impressoes * (0.032 + (campanhaId % 3) * 0.004));
-      const conversoes = Math.max(1, Math.round(cliques * 0.055));
-      const investimento = Number((cliques * (1.05 / fator)).toFixed(2));
-      const receita = Number((investimento * (2.6 + (campanhaId % 4) * 0.85)).toFixed(2));
-
-      registros.push({
-        data: new Date(cur),
-        impressoes,
-        cliques,
-        conversoes,
-        investimento,
-        receita,
-      });
-    }
-    return registros;
   }
 
   async importar(dto: ImportarMetricasDto) {
@@ -93,15 +64,46 @@ export class MetricasService {
   }
 
   private async sincronizarCampanhas(
-    campanhas: { id: number; plataforma: Plataforma }[],
+    campanhas: { id: number; plataforma: Plataforma; idExterno: string | null }[],
     inicio: Date,
     fim: Date,
   ) {
     let registrosImportados = 0;
+    let campanhasAtualizadas = 0;
+    const erros: string[] = [];
     const agora = new Date();
 
     for (const camp of campanhas) {
-      const diarias = this.gerarSerieDiariaSimulada(camp.id, camp.plataforma, inicio, fim);
+      if (!camp.idExterno) continue;
+
+      let diarias: MetricaDiariaExterna[];
+      try {
+        diarias =
+          camp.plataforma === Plataforma.GOOGLE_ADS
+            ? await this.googleAdsClient.obterMetricas(camp.idExterno, inicio, fim)
+            : await this.metaAdsClient.obterMetricas(camp.idExterno, inicio, fim);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg === 'CAMPANHA_NAO_ENCONTRADA') {
+          await this.prisma.campanha.update({
+            where: { id: camp.id },
+            data: { pendencia: true },
+          });
+          erros.push(`Campanha #${camp.id} (${camp.idExterno}) não encontrada na plataforma.`);
+          continue;
+        }
+        if (err instanceof BadRequestException) {
+          throw err;
+        }
+        this.logger.warn(`Falha ao sincronizar campanha #${camp.id}: ${msg}`);
+        await this.prisma.metricaCampanha.updateMany({
+          where: { campanhaId: camp.id },
+          data: { desatualizada: true },
+        });
+        erros.push(msg);
+        continue;
+      }
+
       for (const item of diarias) {
         const ctr = item.impressoes > 0 ? item.cliques / item.impressoes : 0;
         const cpc = item.cliques > 0 ? item.investimento / item.cliques : 0;
@@ -141,12 +143,14 @@ export class MetricasService {
         where: { id: camp.id },
         data: { ultimaSincronizacao: agora, pendencia: false },
       });
+      campanhasAtualizadas++;
     }
 
     return {
-      campanhasAtualizadas: campanhas.length,
+      campanhasAtualizadas,
       registrosImportados,
       dataHoraSincronizacao: agora,
+      erros,
     };
   }
 }
