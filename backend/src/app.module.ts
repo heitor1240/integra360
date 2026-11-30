@@ -7,7 +7,10 @@ import { RolesGuard } from './auth/guards/roles.guard';
 import { CampanhasModule } from './modules/campanhas/campanhas.module';
 import { ClientesModule } from './modules/clientes/clientes.module';
 import { ContratosModule } from './modules/contratos/contratos.module';
+import { DemandasModule } from './modules/demandas/demandas.module';
+import { EntregasModule } from './modules/entregas/entregas.module';
 import { ProjetosModule } from './modules/projetos/projetos.module';
+import { TarefasModule } from './modules/tarefas/tarefas.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Module({
@@ -19,6 +22,9 @@ import { PrismaModule } from './prisma/prisma.module';
     ProjetosModule,
     ContratosModule,
     CampanhasModule,
+    DemandasModule,
+    TarefasModule,
+    EntregasModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
