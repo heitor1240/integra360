@@ -10,33 +10,167 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AprovacoesRouteImport } from './routes/aprovacoes'
+import { Route as CampanhasRouteImport } from './routes/campanhas'
+import { Route as ClientesRouteImport } from './routes/clientes'
+import { Route as ContatoRouteImport } from './routes/contato'
+import { Route as ContratosRouteImport } from './routes/contratos'
+import { Route as DemandasRouteImport } from './routes/demandas'
+import { Route as ImportacaoRouteImport } from './routes/importacao'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as ProjetosRouteImport } from './routes/projetos'
+import { Route as TarefasRouteImport } from './routes/tarefas'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AprovacoesRoute = AprovacoesRouteImport.update({
+  id: '/aprovacoes',
+  path: '/aprovacoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CampanhasRoute = CampanhasRouteImport.update({
+  id: '/campanhas',
+  path: '/campanhas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientesRoute = ClientesRouteImport.update({
+  id: '/clientes',
+  path: '/clientes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContatoRoute = ContatoRouteImport.update({
+  id: '/contato',
+  path: '/contato',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContratosRoute = ContratosRouteImport.update({
+  id: '/contratos',
+  path: '/contratos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemandasRoute = DemandasRouteImport.update({
+  id: '/demandas',
+  path: '/demandas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImportacaoRoute = ImportacaoRouteImport.update({
+  id: '/importacao',
+  path: '/importacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjetosRoute = ProjetosRouteImport.update({
+  id: '/projetos',
+  path: '/projetos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TarefasRoute = TarefasRouteImport.update({
+  id: '/tarefas',
+  path: '/tarefas',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/aprovacoes': typeof AprovacoesRoute
+  '/campanhas': typeof CampanhasRoute
+  '/clientes': typeof ClientesRoute
+  '/contato': typeof ContatoRoute
+  '/contratos': typeof ContratosRoute
+  '/demandas': typeof DemandasRoute
+  '/importacao': typeof ImportacaoRoute
+  '/login': typeof LoginRoute
+  '/projetos': typeof ProjetosRoute
+  '/tarefas': typeof TarefasRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/aprovacoes': typeof AprovacoesRoute
+  '/campanhas': typeof CampanhasRoute
+  '/clientes': typeof ClientesRoute
+  '/contato': typeof ContatoRoute
+  '/contratos': typeof ContratosRoute
+  '/demandas': typeof DemandasRoute
+  '/importacao': typeof ImportacaoRoute
+  '/login': typeof LoginRoute
+  '/projetos': typeof ProjetosRoute
+  '/tarefas': typeof TarefasRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/aprovacoes': typeof AprovacoesRoute
+  '/campanhas': typeof CampanhasRoute
+  '/clientes': typeof ClientesRoute
+  '/contato': typeof ContatoRoute
+  '/contratos': typeof ContratosRoute
+  '/demandas': typeof DemandasRoute
+  '/importacao': typeof ImportacaoRoute
+  '/login': typeof LoginRoute
+  '/projetos': typeof ProjetosRoute
+  '/tarefas': typeof TarefasRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/aprovacoes'
+    | '/campanhas'
+    | '/clientes'
+    | '/contato'
+    | '/contratos'
+    | '/demandas'
+    | '/importacao'
+    | '/login'
+    | '/projetos'
+    | '/tarefas'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/aprovacoes'
+    | '/campanhas'
+    | '/clientes'
+    | '/contato'
+    | '/contratos'
+    | '/demandas'
+    | '/importacao'
+    | '/login'
+    | '/projetos'
+    | '/tarefas'
+  id:
+    | '__root__'
+    | '/'
+    | '/aprovacoes'
+    | '/campanhas'
+    | '/clientes'
+    | '/contato'
+    | '/contratos'
+    | '/demandas'
+    | '/importacao'
+    | '/login'
+    | '/projetos'
+    | '/tarefas'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AprovacoesRoute: typeof AprovacoesRoute
+  CampanhasRoute: typeof CampanhasRoute
+  ClientesRoute: typeof ClientesRoute
+  ContatoRoute: typeof ContatoRoute
+  ContratosRoute: typeof ContratosRoute
+  DemandasRoute: typeof DemandasRoute
+  ImportacaoRoute: typeof ImportacaoRoute
+  LoginRoute: typeof LoginRoute
+  ProjetosRoute: typeof ProjetosRoute
+  TarefasRoute: typeof TarefasRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +182,91 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/aprovacoes': {
+      id: '/aprovacoes'
+      path: '/aprovacoes'
+      fullPath: '/aprovacoes'
+      preLoaderRoute: typeof AprovacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/campanhas': {
+      id: '/campanhas'
+      path: '/campanhas'
+      fullPath: '/campanhas'
+      preLoaderRoute: typeof CampanhasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clientes': {
+      id: '/clientes'
+      path: '/clientes'
+      fullPath: '/clientes'
+      preLoaderRoute: typeof ClientesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contato': {
+      id: '/contato'
+      path: '/contato'
+      fullPath: '/contato'
+      preLoaderRoute: typeof ContatoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contratos': {
+      id: '/contratos'
+      path: '/contratos'
+      fullPath: '/contratos'
+      preLoaderRoute: typeof ContratosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demandas': {
+      id: '/demandas'
+      path: '/demandas'
+      fullPath: '/demandas'
+      preLoaderRoute: typeof DemandasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/importacao': {
+      id: '/importacao'
+      path: '/importacao'
+      fullPath: '/importacao'
+      preLoaderRoute: typeof ImportacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projetos': {
+      id: '/projetos'
+      path: '/projetos'
+      fullPath: '/projetos'
+      preLoaderRoute: typeof ProjetosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tarefas': {
+      id: '/tarefas'
+      path: '/tarefas'
+      fullPath: '/tarefas'
+      preLoaderRoute: typeof TarefasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AprovacoesRoute: AprovacoesRoute,
+  CampanhasRoute: CampanhasRoute,
+  ClientesRoute: ClientesRoute,
+  ContatoRoute: ContatoRoute,
+  ContratosRoute: ContratosRoute,
+  DemandasRoute: DemandasRoute,
+  ImportacaoRoute: ImportacaoRoute,
+  LoginRoute: LoginRoute,
+  ProjetosRoute: ProjetosRoute,
+  TarefasRoute: TarefasRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
