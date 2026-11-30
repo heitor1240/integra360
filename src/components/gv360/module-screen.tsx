@@ -21,6 +21,29 @@ import {
   type Task,
 } from "@/lib/gv360/data";
 import { gv360Api } from "@/lib/gv360/api";
+
+const SEGMENTO_ENUM: Record<string, string> = {
+  Loja: "LOJA",
+  Clínica: "CLINICA",
+  "Prestador de serviço": "PRESTADOR_SERVICO",
+  Outro: "OUTRO",
+};
+const SERVICO_ENUM: Record<string, string> = {
+  "Google Meu Negócio": "GOOGLE_MEU_NEGOCIO",
+  "SEO local": "SEO_LOCAL",
+  "Site / Landing page": "SITE_LANDING_PAGE",
+  "Redes sociais": "REDES_SOCIAIS",
+  "Tráfego pago": "TRAFEGO_PAGO",
+  "Tour virtual 360°": "TOUR_VIRTUAL_360",
+  "QR Code de avaliações": "QR_CODE_AVALIACOES",
+  "Solicitação de orçamento": "SOLICITACAO_ORCAMENTO",
+};
+const PRIORIDADE_ENUM: Record<string, string> = {
+  Baixa: "BAIXA",
+  Média: "MEDIA",
+  Alta: "ALTA",
+  Urgente: "URGENTE",
+};
 import { useStore } from "./store";
 import { Field, SearchField, SectionHeading, Select, Status } from "./shared";
 import { Shell } from "./shell";
@@ -393,7 +416,7 @@ export function ModuleScreen({
     (campaign) => !visibleClientId || campaign.clientId === visibleClientId,
   );
 
-  const createDemand = (event: FormEvent<HTMLFormElement>) => {
+  const createDemand = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const client = store.clients.find(
@@ -421,6 +444,32 @@ export function ModuleScreen({
     if (invalidAttachment) {
       setFeedback(invalidAttachment);
       return;
+    }
+    if (store.apiOnline) {
+      try {
+        const fd = new FormData();
+        fd.append("clienteId", String(client.id));
+        fd.append("titulo", String(form.get("title")));
+        fd.append("descricao", String(form.get("description")));
+        fd.append(
+          "tipoServico",
+          SERVICO_ENUM[String(form.get("service"))] ?? "SOLICITACAO_ORCAMENTO",
+        );
+        fd.append(
+          "prioridade",
+          PRIORIDADE_ENUM[String(form.get("priority"))] ?? "MEDIA",
+        );
+        fd.append("dataDesejada", desiredDate);
+        for (const file of attachments) fd.append("arquivos", file);
+        const created = (await gv360Api.demandas.solicitar(fd)) as { protocolo: string };
+        await store.refreshFromApi();
+        setShowForm(false);
+        setFeedback(`Solicitação registrada. Protocolo ${created.protocolo}.`);
+        return;
+      } catch (err) {
+        setFeedback(err instanceof Error ? err.message : "Erro ao registrar demanda.");
+        return;
+      }
     }
     const protocol = `GV-${TODAY.slice(0, 4)}-${String(store.demands.length + 1).padStart(5, "0")}`;
     const demand: Demand = {
@@ -475,9 +524,34 @@ export function ModuleScreen({
           {showForm && (
             <form
               className="module-card form-grid"
-              onSubmit={(event) => {
+              onSubmit={async (event) => {
                 event.preventDefault();
                 const form = new FormData(event.currentTarget);
+                if (store.apiOnline) {
+                  try {
+                    const res = (await gv360Api.clientes.criar({
+                      razaoSocial: String(form.get("legal")),
+                      nomeFantasia: String(form.get("name")),
+                      cnpj: String(form.get("cnpj")).replace(/\D/g, ""),
+                      segmento: SEGMENTO_ENUM[String(form.get("segment"))] ?? "OUTRO",
+                      emailContato: String(form.get("email")),
+                      nomeContato: String(form.get("contact")),
+                      telefone: String(form.get("phone")).replace(/\D/g, ""),
+                      endereco: String(form.get("address")),
+                      planoContratado: String(form.get("plan")),
+                      gerenteResponsavelId: store.authUser?.id ?? 2,
+                    })) as { acessoPortal?: { senhaProvisoria: string } };
+                    await store.refreshFromApi();
+                    setShowForm(false);
+                    setFeedback(
+                      `Cliente criado. Senha provisória do portal: ${res.acessoPortal?.senhaProvisoria ?? "enviada ao e-mail"}.`,
+                    );
+                    return;
+                  } catch (err) {
+                    setFeedback(err instanceof Error ? err.message : "Erro ao cadastrar cliente.");
+                    return;
+                  }
+                }
                 const client: Client = {
                   id: Date.now(),
                   name: String(form.get("name")),
@@ -826,7 +900,22 @@ export function ModuleScreen({
                   demand={demand}
                   onAction={
                     store.role === "Gerente de Contas" && demand.status === "Aguardando triagem"
-                      ? () =>
+                      ? async () => {
+                          if (store.apiOnline) {
+                            try {
+                              await gv360Api.demandas.aguardarCliente(
+                                demand.id,
+                                "Gerente solicitou informações complementares.",
+                              );
+                              await store.refreshFromApi();
+                              setFeedback("Status atualizado para Aguardando cliente.");
+                            } catch (err) {
+                              setFeedback(
+                                err instanceof Error ? err.message : "Erro ao atualizar demanda.",
+                              );
+                            }
+                            return;
+                          }
                           store.setDemands((items) =>
                             items.map((item) =>
                               item.id === demand.id
@@ -840,18 +929,42 @@ export function ModuleScreen({
                                   }
                                 : item,
                             ),
-                          )
+                          );
+                        }
                       : undefined
                   }
                   onAccept={
                     store.role === "Gerente de Contas" && demand.status === "Aguardando triagem"
-                      ? () => {
+                      ? async () => {
                           const project = store.projects.find(
                             (item) =>
                               item.clientId === demand.clientId && item.status === "Em andamento",
                           );
                           if (!project) {
                             setFeedback("Não há projeto ativo para vincular esta demanda.");
+                            return;
+                          }
+                          if (store.apiOnline) {
+                            try {
+                              await gv360Api.demandas.aceitar(demand.id, {
+                                projetoId: project.id,
+                                prazoFinal: demand.due,
+                              });
+                              await gv360Api.demandas.atribuirTarefa(demand.id, {
+                                titulo: demand.title,
+                                descricao: demand.description,
+                                responsavelId: 4,
+                                prazo: demand.due,
+                                estimativaHoras: 2,
+                              });
+                              await gv360Api.demandas.concluirTriagem(demand.id);
+                              await store.refreshFromApi();
+                              setFeedback("Demanda aceita e tarefa criada para a equipe operacional.");
+                            } catch (err) {
+                              setFeedback(
+                                err instanceof Error ? err.message : "Erro ao aceitar demanda.",
+                              );
+                            }
                             return;
                           }
                           const task: Task = {
@@ -1187,9 +1300,24 @@ export function ModuleScreen({
     return ownClient ? (
       <form
         className="module-card form-grid"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
+          if (store.apiOnline) {
+            try {
+              await gv360Api.clientes.alterar(ownClient.id, {
+                nomeContato: String(form.get("contact")),
+                emailContato: String(form.get("email")),
+                telefone: String(form.get("phone")).replace(/\D/g, ""),
+              });
+              await store.refreshFromApi();
+              setFeedback("Dados do contato atualizados no servidor.");
+              return;
+            } catch (err) {
+              setFeedback(err instanceof Error ? err.message : "Erro ao atualizar contato.");
+              return;
+            }
+          }
           store.setClients((items) =>
             items.map((client) =>
               client.id === ownClient.id
