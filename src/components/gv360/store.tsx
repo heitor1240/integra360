@@ -1,11 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
-  initialClients,
-  initialProjects,
-  initialContracts,
-  initialCampaigns,
-  initialDemands,
-  initialTasks,
   type Campaign,
   type Client,
   type Contract,
@@ -77,13 +71,13 @@ function useStoreValue() {
   const [role, setRole] = useState<Role>('Gestão / Diretoria');
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [apiOnline, setApiOnline] = useState(false);
-  const [clients, setClients] = useState<Client[]>(initialClients);
-  const [projects, setProjects] = useState<Project[]>(initialProjects);
-  const [contracts, setContracts] = useState<Contract[]>(initialContracts);
-  const [campaigns, setCampaigns] = useState<Campaign[]>(initialCampaigns);
-  const [demands, setDemands] = useState<Demand[]>(initialDemands);
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
-  const [synced, setSynced] = useState('30/11/2026 09:42');
+  const [clients, setClients] = useState<Client[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [contracts, setContracts] = useState<Contract[]>([]);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [demands, setDemands] = useState<Demand[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [synced, setSynced] = useState('Aguardando sincronização');
   const [notificationsRead, setNotificationsRead] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -266,6 +260,12 @@ function useStoreValue() {
     setAuthToken(null);
     setAuthUser(null);
     setApiOnline(false);
+    setClients([]);
+    setProjects([]);
+    setContracts([]);
+    setCampaigns([]);
+    setDemands([]);
+    setTasks([]);
   }, []);
 
   return {
