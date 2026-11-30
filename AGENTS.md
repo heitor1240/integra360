@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep this frontend demonstration in a shared React context with seeded data; profile switching is visual simulation, not authorization, and no credentials or data are persisted.
+- Give each workspace module its own TanStack content route and metadata while sharing the navigation shell and reusable module UI.
+- Centralize domain validation in browser-safe pure functions with adjacent rule tests so every mock workflow uses the same constraints.
