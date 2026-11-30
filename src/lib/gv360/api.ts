@@ -90,6 +90,8 @@ export const gv360Api = {
     listar: (params = '') => apiRequest<any[]>(`/campanhas${params}`),
     criar: (body: unknown) =>
       apiRequest('/campanhas', { method: 'POST', body: JSON.stringify(body) }),
+    alterar: (id: number, body: unknown) =>
+      apiRequest(`/campanhas/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   },
   demandas: {
     listar: () => apiRequest<any[]>('/demandas'),
@@ -101,12 +103,21 @@ export const gv360Api = {
       apiRequest('/demandas', { method: 'POST', body: formData }),
     aceitar: (id: number, body: unknown) =>
       apiRequest(`/demandas/${id}/aceitar`, { method: 'POST', body: JSON.stringify(body) }),
+    aguardarCliente: (id: number, informacoesFaltantes: string) =>
+      apiRequest(`/demandas/${id}/aguardar-cliente`, {
+        method: 'POST',
+        body: JSON.stringify({ informacoesFaltantes }),
+      }),
+    atribuirTarefa: (id: number, body: unknown) =>
+      apiRequest(`/demandas/${id}/tarefas`, { method: 'POST', body: JSON.stringify(body) }),
     concluirTriagem: (id: number) =>
       apiRequest(`/demandas/${id}/concluir-triagem`, { method: 'POST' }),
   },
   tarefas: {
     minhas: () => apiRequest<any[]>('/tarefas/minhas'),
     iniciar: (id: number) => apiRequest(`/tarefas/${id}/iniciar`, { method: 'POST' }),
+    anexarEntrega: (id: number, formData: FormData) =>
+      apiRequest(`/tarefas/${id}/entregas`, { method: 'POST', body: formData }),
     registrarHoras: (id: number, body: { horas: number; descricao?: string }) =>
       apiRequest(`/tarefas/${id}/horas`, { method: 'POST', body: JSON.stringify(body) }),
     enviarParaAprovacao: (id: number) =>

@@ -20,6 +20,7 @@ import {
   type Project,
   type Task,
 } from "@/lib/gv360/data";
+import { gv360Api } from "@/lib/gv360/api";
 import { useStore } from "./store";
 import { Field, SearchField, SectionHeading, Select, Status } from "./shared";
 import { Shell } from "./shell";
@@ -186,7 +187,7 @@ function TaskCard({ task }: { task: Task }) {
     store.setTasks((items) =>
       items.map((item) => (item.id === task.id ? { ...item, ...patch } : item)),
     );
-  const attach = (file?: File) => {
+  const attach = async (file?: File) => {
     if (!file) return;
     const error = validateFile(file, "delivery");
     if (error) {
@@ -197,6 +198,20 @@ function TaskCard({ task }: { task: Task }) {
       setMessage("Limite de 100 versões atingido.");
       return;
     }
+    if (store.apiOnline) {
+      try {
+        const fd = new FormData();
+        fd.append("descricao", `Entrega ${file.name}`);
+        fd.append("arquivos", file);
+        await gv360Api.tarefas.anexarEntrega(task.id, fd);
+        await store.refreshFromApi();
+        setMessage("Nova versão enviada para o servidor.");
+        return;
+      } catch (err) {
+        setMessage(err instanceof Error ? err.message : "Erro ao anexar entrega.");
+        return;
+      }
+    }
     const version = task.versions.length + 1;
     update({
       versions: [
@@ -206,21 +221,44 @@ function TaskCard({ task }: { task: Task }) {
     });
     setMessage(`Versão v${version} anexada.`);
   };
-  const registerHours = () => {
+  const registerHours = async () => {
     const value = Number(hours);
     const error = validateHours(value, task.daily);
     if (error) {
       setMessage(error);
       return;
     }
+    if (store.apiOnline) {
+      try {
+        await gv360Api.tarefas.registrarHoras(task.id, { horas: value, descricao: "Registro de horas" });
+        await store.refreshFromApi();
+        setHours("");
+        setMessage("Horas registradas no servidor.");
+        return;
+      } catch (err) {
+        setMessage(err instanceof Error ? err.message : "Erro ao registrar horas.");
+        return;
+      }
+    }
     update({ hours: task.hours + value, daily: task.daily + value });
     setHours("");
     setMessage("Horas registradas.");
   };
-  const submitForApproval = () => {
+  const submitForApproval = async () => {
     if (!canSubmitApproval(task.versions.length)) {
       setMessage("Anexe ao menos um arquivo antes de enviar.");
       return;
+    }
+    if (store.apiOnline) {
+      try {
+        await gv360Api.tarefas.enviarParaAprovacao(task.id);
+        await store.refreshFromApi();
+        setMessage("Entrega enviada para aprovação.");
+        return;
+      } catch (err) {
+        setMessage(err instanceof Error ? err.message : "Erro ao enviar para aprovação.");
+        return;
+      }
     }
     update({ status: "Em aprovação" });
     setMessage("Entrega enviada para aprovação.");
@@ -571,13 +609,23 @@ export function ModuleScreen({
                         .map((item) => item.status),
                     )
                   }
-                  onClick={() =>
+                  onClick={async () => {
+                    if (store.apiOnline) {
+                      try {
+                        await gv360Api.clientes.inativar(selectedClient.id);
+                        await store.refreshFromApi();
+                        setFeedback("Cliente inativado.");
+                      } catch (err) {
+                        setFeedback(err instanceof Error ? err.message : "Erro ao inativar.");
+                      }
+                      return;
+                    }
                     store.setClients((items) =>
                       items.map((item) =>
                         item.id === selectedClient.id ? { ...item, status: "Inativo" } : item,
                       ),
-                    )
-                  }
+                    );
+                  }}
                 >
                   Inativar cliente
                 </Button>
@@ -899,7 +947,17 @@ export function ModuleScreen({
                 {clientPortal && (
                   <div className="drawer-actions">
                     <Button
-                      onClick={() => {
+                      onClick={async () => {
+                        if (store.apiOnline) {
+                          try {
+                            await gv360Api.entregas.aprovar(task.id);
+                            await store.refreshFromApi();
+                            setFeedback("Entrega aprovada com sucesso.");
+                          } catch (err) {
+                            setFeedback(err instanceof Error ? err.message : "Erro ao aprovar.");
+                          }
+                          return;
+                        }
                         const demand = store.demands.find((item) => item.id === task.demandId);
                         const allDone = store.tasks
                           .filter((item) => item.demandId === task.demandId && item.id !== task.id)
@@ -927,9 +985,25 @@ export function ModuleScreen({
                     </Button>
                     <Button
                       variant="outline"
-                      onClick={() => {
+                      onClick={async () => {
                         const comment = window.prompt("Descreva o ajuste solicitado:");
                         if (comment?.trim()) {
+                          if (store.apiOnline) {
+                            try {
+                              const fd = new FormData();
+                              fd.append("comentario", comment);
+                              const res = (await gv360Api.entregas.solicitarAjuste(task.id, fd)) as {
+                                aviso?: string;
+                              };
+                              await store.refreshFromApi();
+                              setFeedback(res.aviso ?? "Solicitação de ajuste registrada.");
+                            } catch (err) {
+                              setFeedback(
+                                err instanceof Error ? err.message : "Erro ao solicitar ajuste.",
+                              );
+                            }
+                            return;
+                          }
                           updateTask(task.id, {
                             status: "Ajuste solicitado",
                             rounds: task.rounds + 1,
@@ -1078,15 +1152,26 @@ export function ModuleScreen({
                 <span>ID externo: {campaign.externalId}</span>
                 <Button
                   variant="outline"
-                  onClick={() =>
+                  onClick={async () => {
+                    if (store.apiOnline) {
+                      try {
+                        await gv360Api.campanhas.alterar(campaign.id, {
+                          status: campaign.status === "Ativa" ? "PAUSADA" : "ATIVA",
+                        });
+                        await store.refreshFromApi();
+                      } catch (err) {
+                        setFeedback(err instanceof Error ? err.message : "Erro ao atualizar campanha.");
+                      }
+                      return;
+                    }
                     store.setCampaigns((items) =>
                       items.map((item) =>
                         item.id === campaign.id
                           ? { ...item, status: item.status === "Ativa" ? "Pausada" : "Ativa" }
                           : item,
                       ),
-                    )
-                  }
+                    );
+                  }}
                 >
                   {campaign.status === "Ativa" ? "Pausar" : "Ativar"}
                 </Button>
@@ -1198,7 +1283,7 @@ function ImportMetrics({ onComplete }: { onComplete: (message: string) => void }
           </Field>
           <div className="form-actions full-span">
             <Button
-              onClick={() => {
+              onClick={async () => {
                 const start = new Date(from + "T12:00:00");
                 const end = new Date(to + "T12:00:00");
                 const days = (end.getTime() - start.getTime()) / 86400000;
@@ -1215,6 +1300,24 @@ function ImportMetrics({ onComplete }: { onComplete: (message: string) => void }
                 if (!selected.length) {
                   setError("O cliente não possui campanhas ativas para importar.");
                   return;
+                }
+                if (store.apiOnline) {
+                  try {
+                    const res = (await gv360Api.metricas.importar({
+                      idsClientes: [Number(clientId)],
+                      inicio: from,
+                      fim: to,
+                    })) as { campanhasAtualizadas: number; registrosImportados: number };
+                    await store.refreshFromApi();
+                    setError("");
+                    onComplete(
+                      `${res.campanhasAtualizadas} campanhas atualizadas (${res.registrosImportados} registros importados).`,
+                    );
+                    return;
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Erro ao importar métricas.");
+                    return;
+                  }
                 }
                 store.setCampaigns((items) =>
                   items.map((campaign) =>
