@@ -8,6 +8,8 @@ export interface UsuarioAutenticado {
   perfil: Perfil;
   senhaProvisoria: boolean;
   clienteId?: number | null;
+  googleEmail?: string | null;
+  avatarUrl?: string | null;
 }
 
 export const CurrentUser = createParamDecorator(

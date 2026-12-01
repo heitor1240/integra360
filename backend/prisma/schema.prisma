@@ -119,15 +119,19 @@ enum StatusNotificacao {
 // ==========================================
 
 model Usuario {
-  id              Int      @id @default(autoincrement())
-  nome            String   @db.VarChar(120)
-  email           String   @unique @db.VarChar(120)
-  senhaHash       String
-  perfil          Perfil
-  ativo           Boolean  @default(true)
-  senhaProvisoria Boolean  @default(false)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                 Int      @id @default(autoincrement())
+  nome               String   @db.VarChar(120)
+  email              String   @unique @db.VarChar(120)
+  senhaHash          String?
+  perfil             Perfil
+  ativo              Boolean  @default(true)
+  senhaProvisoria    Boolean  @default(false)
+  googleId           String?  @unique @db.VarChar(120)
+  googleEmail        String?  @db.VarChar(120)
+  avatarUrl          String?  @db.VarChar(500)
+  googleRefreshToken String?  @db.Text
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   // Relações
   clientesGerenciados Cliente[]           @relation("GerenteResponsavel")

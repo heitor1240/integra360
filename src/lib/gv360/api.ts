@@ -49,10 +49,22 @@ export interface AuthUser {
   perfil: 'GESTAO' | 'GERENTE_CONTAS' | 'EQUIPE_OPERACIONAL' | 'CLIENTE';
   senhaProvisoria: boolean;
   clienteId?: number | null;
+  googleEmail?: string | null;
+  avatarUrl?: string | null;
 }
 
 export const gv360Api = {
   auth: {
+    register: (body: {
+      nome: string;
+      email: string;
+      senha: string;
+      perfil?: AuthUser['perfil'];
+    }) =>
+      apiRequest<{ accessToken: string; usuario: AuthUser }>('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     login: (email: string, senha: string) =>
       apiRequest<{ accessToken: string; usuario: AuthUser }>('/auth/login', {
         method: 'POST',
@@ -64,6 +76,13 @@ export const gv360Api = {
         method: 'POST',
         body: JSON.stringify({ senhaAtual, novaSenha }),
       }),
+    googleLoginUrl: () => `${API_BASE}/auth/google`,
+    googleLinkUrl: () => {
+      const token = getAuthToken();
+      return `${API_BASE}/auth/google${token ? `?linkToken=${encodeURIComponent(token)}` : ''}`;
+    },
+    desvincularGoogle: () =>
+      apiRequest<{ mensagem: string }>('/auth/google/desvincular', { method: 'DELETE' }),
   },
   clientes: {
     listar: (params = '') => apiRequest<{ itens: any[]; total: number }>(`/clientes${params}`),

@@ -36,6 +36,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       perfil: usuario.perfil,
       senhaProvisoria: usuario.senhaProvisoria,
       clienteId: usuario.clientePortal?.id ?? null,
+      googleEmail: usuario.googleEmail ?? null,
+      avatarUrl: usuario.avatarUrl ?? null,
     };
   }
 }
