@@ -7,6 +7,7 @@ import {
   canSubmitApproval,
   canSeeFinance,
   hoursTone,
+  isManagement,
   requestServices,
   validateFile,
   validateHours,
@@ -15,6 +16,7 @@ import {
   TODAY,
   dateLabel,
   money,
+  services,
   type Client,
   type Demand,
   type Project,
@@ -376,7 +378,9 @@ export function ModuleScreen({
   const [feedback, setFeedback] = useState("");
   const [filterStatus, setFilterStatus] = useState(initialStatus ?? "Todos");
   const clientPortal = store.role === "Cliente GV360";
-  const visibleClientId = clientPortal ? 1 : undefined;
+  const visibleClientId = clientPortal
+    ? (store.authUser?.clienteId ?? store.clients[0]?.id)
+    : undefined;
   const matchedClients = useMemo(
     () =>
       store.clients.filter(
@@ -397,7 +401,9 @@ export function ModuleScreen({
       if (visibleClientId) return demand.clientId === visibleClientId;
       if (store.role === "Equipe Operacional") {
         return store.tasks.some(
-          (task) => task.demandId === demand.id && task.owner === "Juliana Ribeiro",
+          (task) =>
+            task.demandId === demand.id &&
+            (!store.authUser || task.owner === store.authUser.nome),
         );
       }
       return true;
@@ -742,16 +748,110 @@ export function ModuleScreen({
               ))}
             </div>
             {!clientPortal && (
-              <Button
-                onClick={() =>
-                  setFeedback("Use o formulário de projeto para cadastrar o escopo e as datas.")
-                }
-              >
+              <Button onClick={() => setShowForm(!showForm)}>
                 <Plus size={14} />
                 Novo projeto
               </Button>
             )}
           </div>
+          {showForm && !clientPortal && (
+            <form
+              className="module-card form-grid"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                const cId = Number(form.get("clientId"));
+                const nome = String(form.get("name"));
+                const serv = String(form.get("service"));
+                const start = String(form.get("start"));
+                const end = String(form.get("end"));
+                const budget = Number(form.get("budget") ?? 0);
+                if (end < start) {
+                  setFeedback("A data prevista de término deve ser igual ou posterior ao início.");
+                  return;
+                }
+                if (store.apiOnline) {
+                  try {
+                    await gv360Api.projetos.criar({
+                      nome,
+                      clienteId: cId,
+                      tipoServico: SERVICO_ENUM[serv] ?? "REDES_SOCIAIS",
+                      dataInicio: start,
+                      dataPrevistaTermino: end,
+                      orcamento: budget,
+                      responsavelId: store.authUser?.id ?? 1,
+                    });
+                    await store.refreshFromApi();
+                    setShowForm(false);
+                    setFeedback("Projeto criado com sucesso.");
+                    return;
+                  } catch (err) {
+                    setFeedback(err instanceof Error ? err.message : "Erro ao criar projeto.");
+                    return;
+                  }
+                }
+                const novo: Project = {
+                  id: Date.now(),
+                  clientId: cId,
+                  name: nome,
+                  service: serv,
+                  owner: store.authUser?.nome ?? "Gestão",
+                  status: "Planejado",
+                  start,
+                  end,
+                  budget,
+                  progress: 0,
+                };
+                store.setProjects((items) => [novo, ...items]);
+                setShowForm(false);
+                setFeedback("Projeto criado.");
+              }}
+            >
+              <Field label="Nome do projeto">
+                <input name="name" required />
+              </Field>
+              <Field label="Cliente">
+                <select name="clientId" required>
+                  {store.clients
+                    .filter((item) => item.status === "Ativo")
+                    .map((item) => (
+                      <option value={item.id} key={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+              <Field label="Tipo de serviço">
+                <select name="service">
+                  {services.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Orçamento (R$)">
+                <input name="budget" type="number" min="0" step="100" defaultValue="3000" />
+              </Field>
+              <Field label="Data de início">
+                <input name="start" type="date" defaultValue={TODAY} required />
+              </Field>
+              <Field label="Previsão de término">
+                <input
+                  name="end"
+                  type="date"
+                  defaultValue={addBusinessDays(TODAY, 15)}
+                  required
+                />
+              </Field>
+              <div className="form-actions full-span">
+                <Button type="submit">Salvar projeto</Button>
+              </div>
+            </form>
+          )}
+          {feedback && (
+            <p className="notice notice-info" role="status">
+              {feedback}
+            </p>
+          )}
           {view === "Kanban" ? (
             <div className="kanban">
               {["Planejado", "Em andamento", "Pausado", "Concluído", "Cancelado"].map((status) => (
@@ -798,12 +898,12 @@ export function ModuleScreen({
               {Array.from({ length: 35 }, (_, index) => (
                 <div className="calendar-day" key={index}>
                   <span>{index < 30 ? index + 1 : ""}</span>
-                  {visibleProjects
-                    .filter(
-                      (project) =>
-                        project.end.startsWith("2026-11") &&
-                        Number(project.end.slice(-2)) === index + 1,
-                    )
+                    {visibleProjects
+                      .filter(
+                        (project) =>
+                          project.end.startsWith(TODAY.slice(0, 7)) &&
+                          Number(project.end.slice(-2)) === index + 1,
+                      )
                     .map((project) => (
                       <p key={project.id}>{project.name}</p>
                     ))}
@@ -899,7 +999,7 @@ export function ModuleScreen({
                   key={demand.id}
                   demand={demand}
                   onAction={
-                    store.role === "Gerente de Contas" && demand.status === "Aguardando triagem"
+                    isManagement(store.role) && demand.status === "Aguardando triagem"
                       ? async () => {
                           if (store.apiOnline) {
                             try {
@@ -934,18 +1034,21 @@ export function ModuleScreen({
                       : undefined
                   }
                   onAccept={
-                    store.role === "Gerente de Contas" && demand.status === "Aguardando triagem"
+                    isManagement(store.role) && demand.status === "Aguardando triagem"
                       ? async () => {
                           const project = store.projects.find(
                             (item) =>
-                              item.clientId === demand.clientId && item.status === "Em andamento",
+                              item.clientId === demand.clientId &&
+                              (item.status === "Em andamento" || item.status === "Planejado"),
                           );
                           if (!project) {
-                            setFeedback("Não há projeto ativo para vincular esta demanda.");
+                            setFeedback("Não há projeto ativo/planejado para vincular esta demanda.");
                             return;
                           }
                           if (store.apiOnline) {
                             try {
+                              const equipe = await gv360Api.demandas.equipe();
+                              const responsavelId = equipe[0]?.id ?? store.authUser?.id ?? 1;
                               await gv360Api.demandas.aceitar(demand.id, {
                                 projetoId: project.id,
                                 prazoFinal: demand.due,
@@ -953,7 +1056,7 @@ export function ModuleScreen({
                               await gv360Api.demandas.atribuirTarefa(demand.id, {
                                 titulo: demand.title,
                                 descricao: demand.description,
-                                responsavelId: 4,
+                                responsavelId,
                                 prazo: demand.due,
                                 estimativaHoras: 2,
                               });
@@ -1010,7 +1113,11 @@ export function ModuleScreen({
 
     if (module === "tarefas") {
       const tasks = store.tasks.filter(
-        (task) => task.owner === "Juliana Ribeiro" && task.status !== "Concluído",
+        (task) =>
+          task.status !== "Concluído" &&
+          (store.role !== "Equipe Operacional" ||
+            !store.authUser ||
+            task.owner === store.authUser.nome),
       );
       return (
         <>
@@ -1147,7 +1254,7 @@ export function ModuleScreen({
               label="Filtrar contratos por status"
               value={filterStatus}
               onChange={setFilterStatus}
-              options={["Todos", "Vigente", "A vencer", "Pausado", "Cancelado"]}
+              options={["Todos", "Vigente", "A vencer", "Encerrado", "Cancelado"]}
             />
           </div>
           <div className="module-card-grid">
@@ -1296,7 +1403,9 @@ export function ModuleScreen({
 
     if (module === "importacao") return <ImportMetrics onComplete={(text) => setFeedback(text)} />;
 
-    const ownClient = store.clients.find((client) => client.id === 1);
+    const ownClient = store.clients.find(
+      (client) => client.id === (store.authUser?.clienteId ?? store.clients[0]?.id),
+    );
     return ownClient ? (
       <form
         className="module-card form-grid"

@@ -114,6 +114,7 @@ export const gv360Api = {
   },
   demandas: {
     listar: () => apiRequest<any[]>('/demandas'),
+    equipe: () => apiRequest<{ id: number; nome: string; email: string; perfil: string }[]>('/demandas/equipe'),
     servicosDisponiveis: () =>
       apiRequest<{ temContratoVigente: boolean; servicos: string[] }>(
         '/demandas/servicos-disponiveis',

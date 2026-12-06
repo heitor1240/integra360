@@ -78,6 +78,7 @@ function useStoreValue() {
   const [demands, setDemands] = useState<Demand[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [synced, setSynced] = useState('Aguardando sincronização');
+  const [notifications, setNotifications] = useState<{ id: number; tipo: string; mensagem: string; dataHora: string }[]>([]);
   const [notificationsRead, setNotificationsRead] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -91,14 +92,19 @@ function useStoreValue() {
       setRole(PERFIL_TO_ROLE[me.perfil]);
       setApiOnline(true);
 
-      const [cliRes, projRes, contRes, campRes, demRes, tarRes] = await Promise.allSettled([
+      const [cliRes, projRes, contRes, campRes, demRes, tarRes, notifRes] = await Promise.allSettled([
         gv360Api.clientes.listar(),
         gv360Api.projetos.listar(),
         gv360Api.contratos.listar(),
-        gv360Api.campanhas.listar(),
+        me.perfil === 'CLIENTE' ? Promise.resolve([]) : gv360Api.campanhas.listar(),
         gv360Api.demandas.listar(),
-        gv360Api.tarefas.minhas(),
+        me.perfil === 'CLIENTE' ? gv360Api.entregas.pendentes() : gv360Api.tarefas.minhas(),
+        gv360Api.notificacoes.listar(),
       ]);
+
+      if (notifRes.status === 'fulfilled' && Array.isArray(notifRes.value)) {
+        setNotifications(notifRes.value);
+      }
 
       if (cliRes.status === 'fulfilled' && Array.isArray(cliRes.value?.itens)) {
         const tones = ['mint', 'lavender', 'peach', 'rose', 'sky'];
@@ -266,6 +272,7 @@ function useStoreValue() {
     setCampaigns([]);
     setDemands([]);
     setTasks([]);
+    setNotifications([]);
   }, []);
 
   return {
@@ -287,6 +294,7 @@ function useStoreValue() {
     setDemands,
     tasks,
     setTasks,
+    notifications,
     synced,
     setSynced,
     notificationsRead,
