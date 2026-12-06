@@ -106,3 +106,11 @@ cd backend && npm test
 # Front-end (Vitest)
 npm test
 ```
+
+---
+
+## Privacidade (LGPD) e Licença
+
+- **Política de Privacidade e Uso de Dados (LGPD / Google OAuth & Ads):** consulte [PRIVACY.md](PRIVACY.md) ou acesse a rota pública `/privacidade` na aplicação.
+- **Licença:** distribuído sob a licença **MIT** — veja [LICENSE](LICENSE).
+

@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/gv360/shared";
@@ -231,6 +231,14 @@ function LoginPage() {
             {feedback}
           </p>
         )}
+
+        <small className="login-demo-note" style={{ textAlign: "center", display: "block" }}>
+          Ao continuar, você concorda com nossa{" "}
+          <Link to="/privacidade" style={{ textDecoration: "underline" }}>
+            Política de Privacidade (LGPD)
+          </Link>
+          .
+        </small>
       </form>
     </main>
   );

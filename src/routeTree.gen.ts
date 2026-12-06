@@ -18,6 +18,7 @@ import { Route as ContratosRouteImport } from './routes/contratos'
 import { Route as DemandasRouteImport } from './routes/demandas'
 import { Route as ImportacaoRouteImport } from './routes/importacao'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as ProjetosRouteImport } from './routes/projetos'
 import { Route as TarefasRouteImport } from './routes/tarefas'
 
@@ -66,6 +67,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjetosRoute = ProjetosRouteImport.update({
   id: '/projetos',
   path: '/projetos',
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/demandas': typeof DemandasRoute
   '/importacao': typeof ImportacaoRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/projetos': typeof ProjetosRoute
   '/tarefas': typeof TarefasRoute
 }
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/demandas': typeof DemandasRoute
   '/importacao': typeof ImportacaoRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/projetos': typeof ProjetosRoute
   '/tarefas': typeof TarefasRoute
 }
@@ -114,6 +122,7 @@ export interface FileRoutesById {
   '/demandas': typeof DemandasRoute
   '/importacao': typeof ImportacaoRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/projetos': typeof ProjetosRoute
   '/tarefas': typeof TarefasRoute
 }
@@ -129,6 +138,7 @@ export interface FileRouteTypes {
     | '/demandas'
     | '/importacao'
     | '/login'
+    | '/privacidade'
     | '/projetos'
     | '/tarefas'
   fileRoutesByTo: FileRoutesByTo
@@ -142,6 +152,7 @@ export interface FileRouteTypes {
     | '/demandas'
     | '/importacao'
     | '/login'
+    | '/privacidade'
     | '/projetos'
     | '/tarefas'
   id:
@@ -155,6 +166,7 @@ export interface FileRouteTypes {
     | '/demandas'
     | '/importacao'
     | '/login'
+    | '/privacidade'
     | '/projetos'
     | '/tarefas'
   fileRoutesById: FileRoutesById
@@ -169,6 +181,7 @@ export interface RootRouteChildren {
   DemandasRoute: typeof DemandasRoute
   ImportacaoRoute: typeof ImportacaoRoute
   LoginRoute: typeof LoginRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
   ProjetosRoute: typeof ProjetosRoute
   TarefasRoute: typeof TarefasRoute
 }
@@ -238,6 +251,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projetos': {
       id: '/projetos'
       path: '/projetos'
@@ -265,6 +285,7 @@ const rootRouteChildren: RootRouteChildren = {
   DemandasRoute: DemandasRoute,
   ImportacaoRoute: ImportacaoRoute,
   LoginRoute: LoginRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
   ProjetosRoute: ProjetosRoute,
   TarefasRoute: TarefasRoute,
 }
