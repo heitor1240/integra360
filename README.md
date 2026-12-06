@@ -14,7 +14,19 @@ Plataforma full-stack desenvolvida para centralizar a gestão operacional, o ate
 
 ## Arquitetura e Tecnologias Reais
 
-A aplicação segue uma arquitetura cliente-servidor em **TypeScript**:
+A aplicação segue uma arquitetura **cliente-servidor em 4 camadas** em **TypeScript**, espelhando os **10 Controladores** e as **16 Entidades** do Diagrama de Classes do Projeto (`DCP`):
+
+```mermaid
+flowchart LR
+    TELA["1. Tela (React + TanStack)"] -->|"REST + Bearer JWT"| SEG["2. Segurança (JwtAuthGuard + RolesGuard)"]
+    SEG --> REGRA["3. Regras e Controladores (NestJS)"]
+    REGRA --> BANCO["4. Banco Relacional (Prisma + PostgreSQL 16)"]
+```
+
+- **Camada de Apresentação:** exibe rotas e ações conforme o perfil logado e centraliza chamadas HTTP tipadas em `src/lib/gv360/api.ts`.
+- **Camada de Segurança:** `JwtAuthGuard` e `RolesGuard` globais validam o token JWT e o perfil (`@Roles`) antes de qualquer operação, além do `ValidationPipe` nos DTOs.
+- **Camada de Negócio:** os 10 módulos NestJS aplicam as regras do documento (ex.: CNPJ, prazo de 2 dias úteis, limite de 3 rodadas de ajuste) com transações atômicas (`$transaction`).
+- **Camada de Dados:** Prisma ORM + PostgreSQL 16 persistindo as 16 entidades e 14 enumerações.
 
 | Camada | Tecnologias | Responsabilidade |
 | :--- | :--- | :--- |
