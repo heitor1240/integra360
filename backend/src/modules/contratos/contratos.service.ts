@@ -37,8 +37,11 @@ export class ContratosService {
     if (perfil === Perfil.CLIENTE) {
       return {
         id: contrato.id,
+        clienteId: contrato.clienteId,
         numero: contrato.numero,
         servicosContratados: contrato.servicosContratados,
+        horasMensais: contrato.horasMensais,
+        horasConsumidasMes: contrato.horasConsumidasMes,
         dataInicio: contrato.dataInicio,
         dataTermino: contrato.dataTermino,
         status: contrato.status,

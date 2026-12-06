@@ -39,6 +39,12 @@ export class DemandasController {
     );
   }
 
+  @Roles(Perfil.GESTAO, Perfil.GERENTE_CONTAS)
+  @Get('equipe')
+  listarEquipeOperacional() {
+    return this.demandasService.listarEquipeOperacional();
+  }
+
   @Get()
   listar(@CurrentUser() user: UsuarioAutenticado, @Query('status') status?: StatusDemanda) {
     return this.demandasService.listar(user, status);

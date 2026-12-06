@@ -1,4 +1,5 @@
 import { Prioridade, TipoServico } from '@prisma/client';
+import { Type } from 'class-transformer';
 import {
   IsDateString,
   IsEnum,
@@ -12,6 +13,7 @@ import {
 
 export class CreateDemandaDto {
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   clienteId?: number;
 

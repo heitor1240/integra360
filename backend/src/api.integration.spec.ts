@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { SenhaUtil } from './common/utils/senha.util';
+import { DemandasModule } from './modules/demandas/demandas.module';
 import { EntregasModule } from './modules/entregas/entregas.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PrismaService } from './prisma/prisma.service';
@@ -126,6 +127,8 @@ describe('API GV360 — Requisições e Respostas HTTP', () => {
       create: jest.fn(async ({ data }: any) => ({ id: 1, ...data })),
     },
     demanda: {
+      findFirst: jest.fn(async () => null),
+      create: jest.fn(async ({ data }: any) => ({ id: 60, ...data, anexos: [], historico: [] })),
       update: jest.fn(async ({ data }: any) => ({ id: 50, ...data })),
     },
     $transaction: jest.fn(async (cb: any) => cb(mockPrisma)),
@@ -160,7 +163,7 @@ describe('API GV360 — Requisições e Respostas HTTP', () => {
     nextUserId = 3;
 
     const moduleRef = await Test.createTestingModule({
-      imports: [PrismaModule, AuthModule, EntregasModule],
+      imports: [PrismaModule, AuthModule, EntregasModule, DemandasModule],
       providers: [
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
@@ -255,5 +258,48 @@ describe('API GV360 — Requisições e Respostas HTTP', () => {
     expect(res.status).toBe(201);
     expect(res.body.limiteAtingido).toBe(true);
     expect(res.body.aviso).toContain('Limite de 3 rodadas');
+  });
+
+  it('aceita clienteId string (FormData) e data exata de 2 dias úteis em POST /demandas (201)', async () => {
+    usuarios.set(9, {
+      id: 9,
+      nome: 'Gestora GV360',
+      email: 'gestora@gv360.com.br',
+      senhaHash: await SenhaUtil.hash('Gv360@2026'),
+      perfil: Perfil.GESTAO,
+      ativo: true,
+      senhaProvisoria: false,
+      googleEmail: null,
+      avatarUrl: null,
+      clientePortal: null,
+    });
+
+    const loginRes = await dispatchHttp(app, 'POST', '/api/auth/login', {
+      body: { email: 'gestora@gv360.com.br', senha: 'Gv360@2026' },
+    });
+    const { accessToken } = loginRes.body;
+
+    // Calcula exatamente +2 dias úteis (mesma regra do front-end)
+    const d = new Date(`${new Date().toISOString().slice(0, 10)}T12:00:00Z`);
+    let left = 2;
+    while (left > 0) {
+      d.setUTCDate(d.getUTCDate() + 1);
+      if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) left--;
+    }
+    const minIso = d.toISOString().slice(0, 10);
+
+    const res = await dispatchHttp(app, 'POST', '/api/demandas', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      body: {
+        clienteId: '10',
+        tipoServico: 'REDES_SOCIAIS',
+        titulo: 'Post de lançamento',
+        descricao: 'Carrossel institucional',
+        prioridade: 'ALTA',
+        dataDesejada: minIso,
+      },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.protocolo).toMatch(/^GV-\d{4}-00001$/);
   });
 });

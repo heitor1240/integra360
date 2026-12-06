@@ -86,7 +86,11 @@ export class ClientesService {
 
     if (cnpjExiste) throw new ConflictException('Já existe cliente cadastrado com este CNPJ.');
     if (emailExiste) throw new ConflictException('Já existe usuário cadastrado com este e-mail.');
-    if (!gerente || gerente.perfil !== Perfil.GERENTE_CONTAS) {
+    if (
+      !gerente ||
+      !gerente.ativo ||
+      (gerente.perfil !== Perfil.GERENTE_CONTAS && gerente.perfil !== Perfil.GESTAO)
+    ) {
       throw new BadRequestException('Gerente responsável inválido.');
     }
 

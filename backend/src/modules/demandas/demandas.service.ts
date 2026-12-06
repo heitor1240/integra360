@@ -28,16 +28,31 @@ import {
 export class DemandasService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private adicionarDiasUteis(dataBase: Date, diasUteis: number): Date {
-    const d = new Date(dataBase);
+  private adicionarDiasUteisIso(diasUteis: number): string {
+    const hojeIso = new Date().toISOString().slice(0, 10);
+    const d = new Date(`${hojeIso}T12:00:00Z`);
     let restantes = diasUteis;
     while (restantes > 0) {
-      d.setDate(d.getDate() + 1);
-      const dia = d.getDay();
+      d.setUTCDate(d.getUTCDate() + 1);
+      const dia = d.getUTCDay();
       if (dia !== 0 && dia !== 6) restantes--;
     }
-    d.setHours(0, 0, 0, 0);
-    return d;
+    return d.toISOString().slice(0, 10);
+  }
+
+  async listarEquipeOperacional() {
+    const equipe = await this.prisma.usuario.findMany({
+      where: { perfil: Perfil.EQUIPE_OPERACIONAL, ativo: true },
+      select: { id: true, nome: true, email: true, perfil: true },
+      orderBy: { nome: 'asc' },
+    });
+    if (equipe.length > 0) return equipe;
+    // Fallback para gestores/gerentes ativos caso ainda não haja membro operacional cadastrado
+    return this.prisma.usuario.findMany({
+      where: { ativo: true, perfil: { in: [Perfil.GERENTE_CONTAS, Perfil.GESTAO] } },
+      select: { id: true, nome: true, email: true, perfil: true },
+      orderBy: { nome: 'asc' },
+    });
   }
 
   async servicosDisponiveis(user: UsuarioAutenticado, clienteIdQuery?: number) {
@@ -99,13 +114,14 @@ export class DemandasService {
       throw new BadRequestException('Cliente não identificado.');
     }
 
-    const minimaData = this.adicionarDiasUteis(new Date(), 2);
-    const dataDesejada = new Date(dto.dataDesejada);
-    if (dataDesejada < minimaData) {
+    const minimaDataIso = this.adicionarDiasUteisIso(2);
+    const desejadaIso = dto.dataDesejada.slice(0, 10);
+    if (desejadaIso < minimaDataIso) {
       throw new BadRequestException(
-        `A data desejada deve respeitar o prazo mínimo de 2 dias úteis (a partir de ${minimaData.toISOString().slice(0, 10)}).`,
+        `A data desejada deve respeitar o prazo mínimo de 2 dias úteis (a partir de ${minimaDataIso}).`,
       );
     }
+    const dataDesejada = new Date(`${desejadaIso}T00:00:00Z`);
 
     const anexosSalvos: {
       nomeArquivo: string;
@@ -238,8 +254,12 @@ export class DemandasService {
     ]);
 
     if (!demanda) throw new NotFoundException('Demanda não encontrada.');
-    if (!responsavel || responsavel.perfil !== Perfil.EQUIPE_OPERACIONAL) {
-      throw new BadRequestException('Somente membros com perfil Equipe Operacional podem ser responsáveis.');
+    if (
+      !responsavel ||
+      !responsavel.ativo ||
+      responsavel.perfil === Perfil.CLIENTE
+    ) {
+      throw new BadRequestException('Responsável inválido para execução da tarefa.');
     }
 
     const prazoTarefa = new Date(dto.prazo);

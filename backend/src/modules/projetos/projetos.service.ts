@@ -87,8 +87,12 @@ export class ProjetosService {
     if (!cliente || cliente.status !== StatusCliente.ATIVO) {
       throw new BadRequestException('Cliente não encontrado ou inativo.');
     }
-    if (!responsavel || responsavel.perfil !== Perfil.GERENTE_CONTAS) {
-      throw new BadRequestException('Responsável deve ter perfil Gerente de Contas.');
+    if (
+      !responsavel ||
+      !responsavel.ativo ||
+      (responsavel.perfil !== Perfil.GERENTE_CONTAS && responsavel.perfil !== Perfil.GESTAO)
+    ) {
+      throw new BadRequestException('Responsável deve ter perfil Gerente de Contas ou Gestão.');
     }
     if (duplicado) {
       throw new ConflictException('Já existe um projeto com este nome para este cliente.');
