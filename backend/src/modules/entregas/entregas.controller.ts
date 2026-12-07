@@ -9,6 +9,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Perfil } from '@prisma/client';
 import { memoryStorage } from 'multer';
 import { CurrentUser, UsuarioAutenticado } from '../../auth/decorators/current-user.decorator';
@@ -17,6 +18,8 @@ import { ArquivoUpload } from '../../common/utils/armazenamento-arquivos';
 import { SolicitarAjusteDto } from './dto/entrega.dto';
 import { EntregasService } from './entregas.service';
 
+@ApiTags('UC08 — Entregas & Aprovações')
+@ApiBearerAuth()
 @Controller('entregas')
 export class EntregasController {
   constructor(private readonly entregasService: EntregasService) {}

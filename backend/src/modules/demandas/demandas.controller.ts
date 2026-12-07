@@ -10,6 +10,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Perfil, StatusDemanda } from '@prisma/client';
 import { memoryStorage } from 'multer';
 import { CurrentUser, UsuarioAutenticado } from '../../auth/decorators/current-user.decorator';
@@ -24,6 +25,8 @@ import {
   RecusarDemandaDto,
 } from './dto/demanda.dto';
 
+@ApiTags('UC05 & UC06 — Demandas')
+@ApiBearerAuth()
 @Controller('demandas')
 export class DemandasController {
   constructor(private readonly demandasService: DemandasService) {}

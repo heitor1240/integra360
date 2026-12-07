@@ -12,6 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Perfil, StatusContrato } from '@prisma/client';
 import { memoryStorage } from 'multer';
 import { CurrentUser, UsuarioAutenticado } from '../../auth/decorators/current-user.decorator';
@@ -20,6 +21,8 @@ import { ArquivoUpload } from '../../common/utils/armazenamento-arquivos';
 import { ContratosService } from './contratos.service';
 import { CancelarContratoDto, CreateContratoDto, UpdateContratoDto } from './dto/contrato.dto';
 
+@ApiTags('UC03 — Contratos')
+@ApiBearerAuth()
 @Controller('contratos')
 export class ContratosController {
   constructor(private readonly contratosService: ContratosService) {}

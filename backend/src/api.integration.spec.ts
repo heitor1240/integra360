@@ -12,6 +12,7 @@ import { DemandasModule } from './modules/demandas/demandas.module';
 import { EntregasModule } from './modules/entregas/entregas.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PrismaService } from './prisma/prisma.service';
+import { setupSwagger } from './swagger';
 
 async function dispatchHttp(
   app: INestApplication,
@@ -183,11 +184,21 @@ describe('API GV360 — Requisições e Respostas HTTP', () => {
       }),
     );
 
+    setupSwagger(app);
     await app.init();
   });
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it('expõe especificação OpenAPI 3.0 pública em GET /api/docs-json (200)', async () => {
+    const res = await dispatchHttp(app, 'GET', '/api/docs-json');
+    expect(res.status).toBe(200);
+    expect(res.body.openapi).toBe('3.0.0');
+    expect(res.body.info.title).toContain('GV360');
+    expect(res.body.paths['/api/auth/login']).toBeDefined();
+    expect(res.body.paths['/api/demandas']).toBeDefined();
   });
 
   it('rejeita requisição protegida sem token JWT (401)', async () => {

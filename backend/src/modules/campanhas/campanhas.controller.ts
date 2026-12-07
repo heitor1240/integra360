@@ -1,9 +1,12 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Perfil, Plataforma, StatusCampanha } from '@prisma/client';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CampanhasService } from './campanhas.service';
 import { CreateCampanhaDto, UpdateCampanhaDto } from './dto/campanha.dto';
 
+@ApiTags('UC04 — Campanhas')
+@ApiBearerAuth()
 @Controller('campanhas')
 export class CampanhasController {
   constructor(private readonly campanhasService: CampanhasService) {}

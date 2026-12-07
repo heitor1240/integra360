@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Post, Query, Res } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { AuthService } from './auth.service';
 import { CurrentUser, UsuarioAutenticado } from './decorators/current-user.decorator';
@@ -7,6 +8,8 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { TrocarSenhaDto } from './dto/trocar-senha.dto';
 
+@ApiTags('Autenticação & Google OAuth 2.0')
+@ApiBearerAuth()
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}

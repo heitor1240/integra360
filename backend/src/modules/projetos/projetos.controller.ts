@@ -1,10 +1,13 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Perfil, StatusProjeto, TipoServico } from '@prisma/client';
 import { CurrentUser, UsuarioAutenticado } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { CreateProjetoDto, UpdateProjetoDto } from './dto/projeto.dto';
 import { ProjetosService } from './projetos.service';
 
+@ApiTags('UC02 — Projetos')
+@ApiBearerAuth()
 @Controller('projetos')
 export class ProjetosController {
   constructor(private readonly projetosService: ProjetosService) {}
