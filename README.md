@@ -1,6 +1,14 @@
 # Agência GV360 — Plataforma Integrada de Gestão e Marketing (Integra360)
 
-Plataforma full-stack desenvolvida para centralizar a gestão operacional, o atendimento a clientes e o acompanhamento de campanhas de marketing digital da **Agência GV360**, implementando a especificação de Análise e Projeto de Software (`UC01–UC10`, `DC01–DC24` e `DCP`).
+[![CI](https://github.com/heitor1240/integra360/actions/workflows/ci.yml/badge.svg)](https://github.com/heitor1240/integra360/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg)](tsconfig.json)
+[![NestJS](https://img.shields.io/badge/NestJS-11-e0234e.svg)](backend/package.json)
+[![React](https://img.shields.io/badge/React-19-149eca.svg)](package.json)
+
+Plataforma full-stack desenvolvida para centralizar a gestão operacional, o atendimento a clientes e o acompanhamento de campanhas de marketing digital da **Agência GV360**, implementando a especificação completa de Análise e Projeto de Software (`UC01–UC10`, `DC01–DC24` e `DCP`).
+
+> 📐 **Documentação de Engenharia de Software (UML Completa):** [docs/Analise_e_Projeto_GV360_UML.pdf](docs/Analise_e_Projeto_GV360_UML.pdf) — inclui Casos de Uso Expandidos, Modelo Conceitual (16 entidades), Diagramas de Sequência do Sistema (DSS), Contratos de Operação, 24 Diagramas de Comunicação e Diagrama de Classes do Projeto.
 
 ---
 
@@ -89,6 +97,7 @@ npm run prisma:seed
 npm run start:dev
 ```
 - API disponível em: `http://localhost:3001/api`
+- Documentação interativa Swagger / OpenAPI: `http://localhost:3001/api/docs` (JSON em `/api/docs-json`)
 - Usuário inicial criado pelo seed: `gessica@gv360.com.br` | Senha provisória: `Gv360@2026`
 
 ### 3. Iniciar o Front-end (raiz do projeto)
